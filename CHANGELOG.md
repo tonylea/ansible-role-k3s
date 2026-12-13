@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.4.1](https://github.com/tonylea/ansible-role-k3s/compare/v1.4.0...v1.4.1) (2026-12-13)
+
+### Bug Fixes
+
+* run the read-only tasks in check mode so a dry run completes ([42f032a](https://github.com/tonylea/ansible-role-k3s/commit/42f032a51b86f7cf4f93f299f313b900b53a1b01))
+
 ## [1.4.0](https://github.com/tonylea/ansible-role-k3s/compare/v1.3.0...v1.4.0) (2026-11-12)
 
 ### Features
