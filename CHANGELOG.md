@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.4.2](https://github.com/tonylea/ansible-role-k3s/compare/v1.4.1...v1.4.2) (2026-12-14)
+
+### Bug Fixes
+
+* retry ufw when its capability check races another ruleset change ([a4bde15](https://github.com/tonylea/ansible-role-k3s/commit/a4bde1577d8138053274115435cc706acf330a8f))
+
 ## [1.4.1](https://github.com/tonylea/ansible-role-k3s/compare/v1.4.0...v1.4.1) (2026-12-13)
 
 ### Bug Fixes
