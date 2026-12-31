@@ -82,6 +82,7 @@
     that: "'memory' in (k3s_cgroup_controllers.content | b64decode).split()"
     fail_msg: The memory cgroup is off, and k3s needs it.
     quiet: true
+  when: not (ansible_check_mode and k3s_cmdline_file.stat.exists)
 
 - name: Allow the Kubernetes API from the API sources
   register: k3s_api_ufw_rules
@@ -268,7 +269,7 @@
 - name: Wait for the server's join token
   ansible.builtin.wait_for:
     path: /var/lib/rancher/k3s/server/node-token
-  when: k3s_role == 'server'
+  when: k3s_role == 'server' and not k3s_awaiting_install
 
 - name: Wait for the Kubernetes API to answer
   ansible.builtin.command: k3s kubectl get nodes
@@ -279,6 +280,13 @@
   changed_when: false
   when: k3s_role == 'server'
 
+- name: Check whether the server has a join token
+  ansible.builtin.stat:
+    path: /var/lib/rancher/k3s/server/node-token
+  delegate_to: "{{ k3s_server if k3s_role == 'agent' else inventory_hostname }}"
+  register: k3s_token_file
+  when: k3s_role == 'agent'
+
 # delegate_to is worked out before when, so a server must not point it at its empty k3s_server.
 - name: Read the join token from the server
   ansible.builtin.slurp:
@@ -286,7 +294,7 @@
   delegate_to: "{{ k3s_server if k3s_role == 'agent' else inventory_hostname }}"
   register: k3s_token
   no_log: true
-  when: k3s_role == 'agent'
+  when: k3s_role == 'agent' and (not ansible_check_mode or k3s_token_file.stat.exists)
 
 - name: Write the agent's config
   ansible.builtin.template:
@@ -296,7 +304,7 @@
     group: root
     mode: "0600"
   no_log: true
-  when: k3s_role == 'agent'
+  when: k3s_role == 'agent' and k3s_token is not skipped
   notify: Restart k3s
 
 - name: Install the k3s agent
@@ -324,7 +332,7 @@
   register: k3s_agent_node
   changed_when: false
   check_mode: false
-  when: k3s_role == 'agent'
+  when: k3s_role == 'agent' and not k3s_awaiting_install
 
 # A node can't give itself a node-role label, so the server sets it.
 - name: Label this agent as a worker
@@ -333,4 +341,5 @@
   changed_when: true
   when:
     - k3s_role == 'agent'
+    - not k3s_awaiting_install
     - (k3s_agent_node.stdout | from_json).metadata.labels['node-role.kubernetes.io/worker'] | default('') != 'true'

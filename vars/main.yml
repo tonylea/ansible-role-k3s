@@ -1,3 +1,4 @@
+k3s_awaiting_install: "{{ ansible_check_mode and k3s_version not in k3s_installed.stdout }}"
 k3s_data_device_unit: "{{ 'k3s' if k3s_role == 'server' else 'k3s-agent' }}"
 k3s_data_device_binds:
   - source: /var/lib/rancher/kubelet
