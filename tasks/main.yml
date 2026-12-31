@@ -37,15 +37,26 @@
     - overlay
     - br_netfilter
 
-- name: Forward traffic and pass bridged traffic through iptables
+- name: Forward traffic
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_forward
+    value: "1"
+    sysctl_file: /etc/sysctl.d/90-k3s.conf
+
+- name: Check whether the bridge settings exist
+  ansible.builtin.stat:
+    path: /proc/sys/net/bridge
+  register: k3s_bridge_settings
+
+- name: Pass bridged traffic through iptables
   ansible.posix.sysctl:
     name: "{{ item }}"
     value: "1"
     sysctl_file: /etc/sysctl.d/90-k3s.conf
   loop:
-    - net.ipv4.ip_forward
     - net.bridge.bridge-nf-call-iptables
     - net.bridge.bridge-nf-call-ip6tables
+  when: not ansible_check_mode or k3s_bridge_settings.stat.exists
 
 - name: Check for a Raspberry Pi kernel command line
   ansible.builtin.stat:
@@ -96,117 +107,125 @@
     quiet: true
   when: not (ansible_check_mode and k3s_cmdline_file.stat.exists)
 
-- name: Allow the Kubernetes API from the API sources
-  register: k3s_api_ufw_rules
-  until: k3s_api_ufw_rules is succeeded
-  retries: 3
-  delay: 5
-  community.general.ufw:
-    rule: allow
-    port: "6443"
-    proto: tcp
-    from_ip: "{{ item }}"
-  loop: "{{ k3s_api_sources }}"
-  when: k3s_role == 'server'
+- name: Check whether ufw is installed
+  ansible.builtin.stat:
+    path: /usr/sbin/ufw
+  register: k3s_ufw_binary
 
-- name: Allow the kubelet from the cluster's nodes
-  register: k3s_kubelet_ufw_rules
-  until: k3s_kubelet_ufw_rules is succeeded
-  retries: 3
-  delay: 5
-  community.general.ufw:
-    rule: allow
-    port: "10250"
-    proto: tcp
-    from_ip: "{{ item }}"
-  loop: "{{ k3s_node_sources }}"
+- name: Open the firewall to k3s's traffic
+  when: not ansible_check_mode or k3s_ufw_binary.stat.exists
+  block:
+    - name: Allow the Kubernetes API from the API sources
+      register: k3s_api_ufw_rules
+      until: k3s_api_ufw_rules is succeeded
+      retries: 3
+      delay: 5
+      community.general.ufw:
+        rule: allow
+        port: "6443"
+        proto: tcp
+        from_ip: "{{ item }}"
+      loop: "{{ k3s_api_sources }}"
+      when: k3s_role == 'server'
 
-- name: Allow flannel's VXLAN from the cluster's nodes
-  register: k3s_vxlan_ufw_rules
-  until: k3s_vxlan_ufw_rules is succeeded
-  retries: 3
-  delay: 5
-  community.general.ufw:
-    rule: allow
-    port: "8472"
-    proto: udp
-    from_ip: "{{ item }}"
-  loop: "{{ k3s_node_sources }}"
+    - name: Allow the kubelet from the cluster's nodes
+      register: k3s_kubelet_ufw_rules
+      until: k3s_kubelet_ufw_rules is succeeded
+      retries: 3
+      delay: 5
+      community.general.ufw:
+        rule: allow
+        port: "10250"
+        proto: tcp
+        from_ip: "{{ item }}"
+      loop: "{{ k3s_node_sources }}"
 
-# MetalLB's speakers gossip over both TCP and UDP, so no proto.
-- name: Allow MetalLB's memberlist from the cluster's nodes
-  register: k3s_memberlist_ufw_rules
-  until: k3s_memberlist_ufw_rules is succeeded
-  retries: 3
-  delay: 5
-  community.general.ufw:
-    rule: allow
-    port: "7946"
-    from_ip: "{{ item }}"
-  loop: "{{ k3s_node_sources }}"
+    - name: Allow flannel's VXLAN from the cluster's nodes
+      register: k3s_vxlan_ufw_rules
+      until: k3s_vxlan_ufw_rules is succeeded
+      retries: 3
+      delay: 5
+      community.general.ufw:
+        rule: allow
+        port: "8472"
+        proto: udp
+        from_ip: "{{ item }}"
+      loop: "{{ k3s_node_sources }}"
 
-- name: Allow node-exporter's metrics from the cluster's nodes
-  register: k3s_node_exporter_ufw_rules
-  until: k3s_node_exporter_ufw_rules is succeeded
-  retries: 3
-  delay: 5
-  community.general.ufw:
-    rule: allow
-    port: "9100"
-    proto: tcp
-    from_ip: "{{ item }}"
-  loop: "{{ k3s_node_sources }}"
+    # MetalLB's speakers gossip over both TCP and UDP, so no proto.
+    - name: Allow MetalLB's memberlist from the cluster's nodes
+      register: k3s_memberlist_ufw_rules
+      until: k3s_memberlist_ufw_rules is succeeded
+      retries: 3
+      delay: 5
+      community.general.ufw:
+        rule: allow
+        port: "7946"
+        from_ip: "{{ item }}"
+      loop: "{{ k3s_node_sources }}"
 
-- name: Allow MetalLB's speaker metrics from the cluster's nodes
-  register: k3s_speaker_metrics_ufw_rules
-  until: k3s_speaker_metrics_ufw_rules is succeeded
-  retries: 3
-  delay: 5
-  community.general.ufw:
-    rule: allow
-    port: "9120"
-    proto: tcp
-    from_ip: "{{ item }}"
-  loop: "{{ k3s_node_sources }}"
+    - name: Allow node-exporter's metrics from the cluster's nodes
+      register: k3s_node_exporter_ufw_rules
+      until: k3s_node_exporter_ufw_rules is succeeded
+      retries: 3
+      delay: 5
+      community.general.ufw:
+        rule: allow
+        port: "9100"
+        proto: tcp
+        from_ip: "{{ item }}"
+      loop: "{{ k3s_node_sources }}"
 
-- name: Allow traffic routed from pods and services
-  register: k3s_routed_from_pods_ufw_rules
-  until: k3s_routed_from_pods_ufw_rules is succeeded
-  retries: 3
-  delay: 5
-  community.general.ufw:
-    rule: allow
-    route: true
-    from_ip: "{{ item }}"
-  loop:
-    - "{{ k3s_cluster_cidr }}"
-    - "{{ k3s_service_cidr }}"
+    - name: Allow MetalLB's speaker metrics from the cluster's nodes
+      register: k3s_speaker_metrics_ufw_rules
+      until: k3s_speaker_metrics_ufw_rules is succeeded
+      retries: 3
+      delay: 5
+      community.general.ufw:
+        rule: allow
+        port: "9120"
+        proto: tcp
+        from_ip: "{{ item }}"
+      loop: "{{ k3s_node_sources }}"
 
-- name: Allow traffic routed to pods and services
-  register: k3s_routed_to_pods_ufw_rules
-  until: k3s_routed_to_pods_ufw_rules is succeeded
-  retries: 3
-  delay: 5
-  community.general.ufw:
-    rule: allow
-    route: true
-    to_ip: "{{ item }}"
-  loop:
-    - "{{ k3s_cluster_cidr }}"
-    - "{{ k3s_service_cidr }}"
+    - name: Allow traffic routed from pods and services
+      register: k3s_routed_from_pods_ufw_rules
+      until: k3s_routed_from_pods_ufw_rules is succeeded
+      retries: 3
+      delay: 5
+      community.general.ufw:
+        rule: allow
+        route: true
+        from_ip: "{{ item }}"
+      loop:
+        - "{{ k3s_cluster_cidr }}"
+        - "{{ k3s_service_cidr }}"
 
-# Pods reaching the node they run on keep their own address and aren't routed.
-- name: Allow pods and services to reach this node
-  register: k3s_pods_to_node_ufw_rules
-  until: k3s_pods_to_node_ufw_rules is succeeded
-  retries: 3
-  delay: 5
-  community.general.ufw:
-    rule: allow
-    from_ip: "{{ item }}"
-  loop:
-    - "{{ k3s_cluster_cidr }}"
-    - "{{ k3s_service_cidr }}"
+    - name: Allow traffic routed to pods and services
+      register: k3s_routed_to_pods_ufw_rules
+      until: k3s_routed_to_pods_ufw_rules is succeeded
+      retries: 3
+      delay: 5
+      community.general.ufw:
+        rule: allow
+        route: true
+        to_ip: "{{ item }}"
+      loop:
+        - "{{ k3s_cluster_cidr }}"
+        - "{{ k3s_service_cidr }}"
+
+    # Pods reaching the node they run on keep their own address and aren't routed.
+    - name: Allow pods and services to reach this node
+      register: k3s_pods_to_node_ufw_rules
+      until: k3s_pods_to_node_ufw_rules is succeeded
+      retries: 3
+      delay: 5
+      community.general.ufw:
+        rule: allow
+        from_ip: "{{ item }}"
+      loop:
+        - "{{ k3s_cluster_cidr }}"
+        - "{{ k3s_service_cidr }}"
 
 - name: Create k3s's config directory
   ansible.builtin.file:
