@@ -47,6 +47,7 @@
     "regdom",
     "rootfstype",
     "rootwait",
+    "rshared",
     "selectattr",
     "servicelb",
     "SIGRTMIN",

@@ -191,9 +191,12 @@
           - fstab.stdout_lines | select('search', '^/var/lib/rancher +ext4 +.*nofail') | list | length == 1
           - >-
             fstab.stdout_lines
-            | select('search', '^/var/lib/kubelet +none +.*bind.*nofail.*x-systemd.requires-mounts-for=/var/lib/rancher')
+            | select('search', '^/var/lib/kubelet +none +.*bind.*rshared.*nofail.*x-systemd.requires-mounts-for=/var/lib/rancher')
             | list | length == 1
-          - fstab.stdout_lines | select('search', '^/var/log/pods +none +.*bind.*nofail.*x-systemd.requires-mounts-for=/var/lib/rancher') | list | length == 1
+          - >-
+            fstab.stdout_lines
+            | select('search', '^/var/log/pods +none +.*bind.*rshared.*nofail.*x-systemd.requires-mounts-for=/var/lib/rancher')
+            | list | length == 1
         fail_msg: "The filesystem table: {{ fstab.stdout_lines }}"
 
     - name: Read the k3s agent unit's mount requirements

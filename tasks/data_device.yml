@@ -59,7 +59,7 @@
     src: "{{ item.source }}"
     path: "{{ item.target }}"
     fstype: none
-    opts: bind,nofail,x-systemd.requires-mounts-for=/var/lib/rancher
+    opts: bind,rshared,nofail,x-systemd.requires-mounts-for=/var/lib/rancher
     state: mounted
   loop: "{{ k3s_data_device_binds }}"
 

@@ -9,7 +9,7 @@ Installs a pinned k3s server or agent on Debian trixie and Raspberry Pi OS, with
   Reboots only if the memory cgroup is still off.
 - Opens the firewall with ufw: the Kubernetes API (servers only) from `k3s_api_sources`; the kubelet, flannel's VXLAN, MetalLB's memberlist, node-exporter's metrics (9100) and MetalLB's speaker metrics (9120) from `k3s_node_sources`; traffic routed to and from the pod and service ranges; and pods reaching the node they run on.
 - With `k3s_data_device` set, mounts that ext4 device at `/var/lib/rancher` before k3s is installed, so k3s's data stays off the boot disk.
-  `/var/lib/kubelet` and `/var/log/pods` are bind mounts of directories on the device.
+  `/var/lib/kubelet` and `/var/log/pods` are bind mounts of directories on the device, set `rshared` so mounts made under `/var/lib/kubelet`, such as Longhorn's, reach the kubelet.
   The mounts have `nofail`, so a missing device doesn't stop the node booting, and k3s's unit requires all three paths, so k3s never starts on an empty directory of the boot disk.
   The role doesn't format the device: it must already hold an ext4 filesystem, or the mount fails.
   It refuses a node where k3s is already installed and `/var/lib/rancher` isn't already a mount, so it never hides the node's existing k3s state.
