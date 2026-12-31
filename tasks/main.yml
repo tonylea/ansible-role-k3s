@@ -228,6 +228,10 @@
     state: absent
   when: k3s_node_labels | length == 0
 
+- name: Put k3s's data on the data device
+  ansible.builtin.import_tasks: data_device.yml
+  when: k3s_data_device | length > 0
+
 - name: Download the install script for this k3s version
   ansible.builtin.get_url:
     url: https://raw.githubusercontent.com/k3s-io/k3s/{{ k3s_version | urlencode }}/install.sh

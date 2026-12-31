@@ -1,0 +1,6 @@
+k3s_data_device_unit: "{{ 'k3s' if k3s_role == 'server' else 'k3s-agent' }}"
+k3s_data_device_binds:
+  - source: /var/lib/rancher/kubelet
+    target: /var/lib/kubelet
+  - source: /var/lib/rancher/pod-logs
+    target: /var/log/pods

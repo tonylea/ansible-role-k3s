@@ -18,3 +18,74 @@
         src: cmdline.txt
         dest: /boot/firmware/cmdline.txt
         mode: "0644"
+
+- name: Prepare the data devices
+  hosts: agent:existing
+  become: true
+  tasks:
+    - name: Install the tools to build the data device
+      ansible.builtin.apt:
+        name: [e2fsprogs, util-linux]
+
+    - name: Create a 2GiB sparse file for the data device
+      ansible.builtin.command: truncate --size 2G {{ test_disk_image }}
+      args:
+        creates: "{{ test_disk_image }}"
+
+    - name: Attach the file as a loop device
+      ansible.builtin.command: losetup --find --show {{ test_disk_image }}
+      register: data_device
+      changed_when: true
+
+    - name: Format it ext4, labelled k3s as the platform's disk script does
+      ansible.builtin.command: mkfs.ext4 -q -L k3s {{ data_device.stdout }}
+      changed_when: true
+
+    - name: Create the directory for a link like /dev/disk/by-partlabel/k3s
+      ansible.builtin.file:
+        path: "{{ data_device_link | dirname }}"
+        state: directory
+        mode: "0755"
+
+    - name: Link to the data device by label, as the inventory does
+      ansible.builtin.file:
+        src: "{{ data_device.stdout }}"
+        dest: "{{ data_device_link }}"
+        state: link
+
+- name: Prepare the machine with an existing k3s install
+  hosts: existing
+  become: true
+  tasks:
+    - name: Create a 2GiB sparse file for another device
+      ansible.builtin.command: truncate --size 2G {{ other_disk_image }}
+      args:
+        creates: "{{ other_disk_image }}"
+
+    - name: Attach the file as a loop device
+      ansible.builtin.command: losetup --find --show {{ other_disk_image }}
+      register: other_device
+      changed_when: true
+
+    - name: Format it ext4
+      ansible.builtin.command: mkfs.ext4 -q {{ other_device.stdout }}
+      changed_when: true
+
+    - name: Put a k3s binary where the install script leaves it
+      ansible.builtin.copy:
+        content: |
+          #!/bin/sh
+        dest: /usr/local/bin/k3s
+        mode: "0755"
+
+    - name: Give k3s a data directory on the boot disk
+      ansible.builtin.file:
+        path: /var/lib/rancher
+        state: directory
+        mode: "0755"
+
+    - name: Leave a marker in it
+      ansible.builtin.copy:
+        content: existing k3s state
+        dest: /var/lib/rancher/marker
+        mode: "0644"

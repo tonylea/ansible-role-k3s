@@ -1,5 +1,13 @@
-- name: Converge
-  hosts: all
+- name: Converge the server
+  hosts: server
   become: true
   roles:
     - role: tonylea.k3s
+
+- name: Converge the agent on its data device
+  hosts: agent
+  become: true
+  roles:
+    - role: tonylea.k3s
+      vars:
+        k3s_data_device: "{{ data_device_link }}"

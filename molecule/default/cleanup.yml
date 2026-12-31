@@ -1,0 +1,28 @@
+- name: Cleanup
+  hosts: agent:existing
+  gather_facts: false
+  tasks:
+    # Molecule also runs this before the container exists, when there is nothing to clean up.
+    - name: Check the test machine exists
+      ansible.builtin.ping:
+      register: machine
+      ignore_unreachable: true
+
+    - name: Stop when there is no test machine
+      ansible.builtin.meta: end_play
+      when: machine.unreachable | default(false)
+
+    - name: Find the loop devices
+      ansible.builtin.command: losetup --noheadings --output NAME --associated {{ item }}
+      register: loop_devices
+      changed_when: false
+      failed_when: false
+      loop: "{{ [test_disk_image] + ([other_disk_image] if other_disk_image is defined else []) }}"
+
+    - name: Detach the loop devices, which a busy mount keeps until it is released
+      ansible.builtin.command: losetup --detach {{ item.stdout }}
+      when: item.stdout | length > 0
+      changed_when: true
+      loop: "{{ loop_devices.results }}"
+      loop_control:
+        label: "{{ item.item }}"
