@@ -61,9 +61,9 @@ With `k3s_role`, `k3s_server`, `k3s_api_sources` and `k3s_node_sources` set in t
 Molecule starts a server and an agent in systemd containers, installs k3s on both, with the agent's data on an ext4 loop device, and checks both nodes go `Ready`, along with the kernel command line, settings, the server's taint, the worker label, the agent's own label, the API certificate's names and the firewall rules.
 On the agent it checks the data device is mounted at `/var/lib/rancher`, the bind mounts are on it and `shared` so mounts made under `/var/lib/kubelet` reach the kubelet, the filesystem table entries have `nofail`, and the k3s unit requires all three mounts.
 The server has none of these.
-A third container holds an existing k3s install and a marker file in `/var/lib/rancher`, and the test runs the data device tasks against it twice: with `/var/lib/rancher` a directory on the boot disk, and with it mounted from another device.
+A third container holds an existing k3s install and a marker file in `/var/lib/rancher`, and the test runs the data device tasks against it twice: with `/var/lib/rancher` a directory on the boot disk, and, naming the data device by a symlink like the real inventory does, with it mounted from another device.
 Both runs must refuse with the role's message, leave the marker visible, leave `/var/lib/rancher` as it was, and add nothing to the filesystem table.
-Running the role again on the agent, whose own device is already mounted, passes the same check.
+The agent is given its data device by that kind of symlink too, so running the role again on it, with its own device already mounted, passes the same check.
 
 ## Licence
 

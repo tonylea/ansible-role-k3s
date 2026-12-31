@@ -257,6 +257,7 @@
     - name: Refuse the data device where /var/lib/rancher is a directory on the boot disk
       ansible.builtin.include_tasks: tasks/refusal.yml
       vars:
+        data_device_path: "{{ data_device.stdout }}"
         expected_rancher_sources: []
 
     - name: Mount the other device at /var/lib/rancher
@@ -272,7 +273,8 @@
         dest: /var/lib/rancher/marker
         mode: "0644"
 
-    - name: Refuse the data device where /var/lib/rancher is mounted from the other device
+    - name: Refuse the data device, by its link, where /var/lib/rancher is mounted from the other device
       ansible.builtin.include_tasks: tasks/refusal.yml
       vars:
+        data_device_path: "{{ data_device_link }}"
         expected_rancher_sources: ["{{ other_device.stdout }}"]

@@ -5,7 +5,7 @@
         name: tonylea.k3s
         tasks_from: data_device.yml
       vars:
-        k3s_data_device: "{{ data_device.stdout }}"
+        k3s_data_device: "{{ data_device_path }}"
 
     - name: Note that the role went ahead
       ansible.builtin.set_fact:
@@ -37,7 +37,7 @@
   ansible.builtin.assert:
     that:
       - refused
-      - refusal is search('^Refusing to mount ' ~ data_device.stdout)
+      - refusal is search('^Refusing to mount ' ~ data_device_path)
       - rancher_source.stdout_lines == expected_rancher_sources
       - marker.content | b64decode == 'existing k3s state'
       - "'/var/lib/rancher' not in fstab.stdout_lines"

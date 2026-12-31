@@ -66,6 +66,7 @@ provisioner:
   inventory:
     group_vars:
       all:
+        data_device_link: /var/tmp/disk-by-partlabel/k3s
         k3s_api_sources:
           - 172.30.0.0/24
         k3s_node_sources:

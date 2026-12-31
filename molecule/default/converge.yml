@@ -7,12 +7,7 @@
 - name: Converge the agent on its data device
   hosts: agent
   become: true
-  pre_tasks:
-    - name: Find the data device
-      ansible.builtin.command: losetup --noheadings --output NAME --associated {{ test_disk_image }}
-      register: data_device
-      changed_when: false
   roles:
     - role: tonylea.k3s
       vars:
-        k3s_data_device: "{{ data_device.stdout }}"
+        k3s_data_device: "{{ data_device_link }}"
