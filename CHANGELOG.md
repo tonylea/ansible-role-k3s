@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.5.1](https://github.com/tonylea/ansible-role-k3s/compare/v1.5.0...v1.5.1) (2026-12-31)
+
+### Bug Fixes
+
+* let a dry run finish on a node the real run hasn't built yet ([035c1cb](https://github.com/tonylea/ansible-role-k3s/commit/035c1cbd444e5fd4b2a8dd0312bb892da9d935cf))
+* let a dry run skip apt where python3-apt isn't installed yet ([f401840](https://github.com/tonylea/ansible-role-k3s/commit/f401840822f9c11fcb8050fe47864ad78c522248))
+* let a dry run skip firewall and bridge settings a fresh node lacks ([2650ae8](https://github.com/tonylea/ansible-role-k3s/commit/2650ae83b428b3b468333e1cd2f14d06de431b9f))
+* refresh the package lists before every install, and name the dry-run state for what it is ([385ec4e](https://github.com/tonylea/ansible-role-k3s/commit/385ec4eb77b57463ac8a6ca173b4c29171ed3bbe))
+* refresh the package lists in a dry run so a fresh host can find its packages ([73b2d32](https://github.com/tonylea/ansible-role-k3s/commit/73b2d32f676105f00d7bce952543e1a9d4ea2372))
+
+### Documentation
+
+* describe the dry run before converge in the testing section ([398ff92](https://github.com/tonylea/ansible-role-k3s/commit/398ff9248989f7bfb3e61bda4f1a2cc2daf0e3d5))
+* say that every run refreshes apt's package lists, not only a dry run ([201d2ce](https://github.com/tonylea/ansible-role-k3s/commit/201d2ced8c822231f7cbbc6046633efe9e320043))
+
 ## [1.5.0](https://github.com/tonylea/ansible-role-k3s/compare/v1.4.2...v1.5.0) (2026-12-31)
 
 ### Features
