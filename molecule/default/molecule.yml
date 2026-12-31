@@ -8,7 +8,8 @@ driver:
 
 # A server and an agent on their own network. systemd runs as PID 1 so k3s runs as a service. The server's
 # /var/lib/rancher is a volume because containerd can't stack its overlay filesystem on the container's; the agent's
-# is the data device, an ext4 filesystem on a loop device from the host's /dev.
+# is the data device, an ext4 filesystem on a loop device from the host's /dev. A third machine holds an existing k3s
+# install that the role must refuse to mount over.
 platforms:
   - name: server
     image: debian:trixie-20261104
@@ -48,6 +49,17 @@ platforms:
     networks:
       - name: k3s
         ipv4_address: 172.30.0.11
+  - name: existing
+    image: debian:trixie-20261104
+    dockerfile: Dockerfile.j2
+    pre_build_image: false
+    command: sleep infinity
+    privileged: true
+    volumes:
+      - /dev:/dev
+    tmpfs:
+      - /run
+      - /tmp
 
 provisioner:
   name: ansible
@@ -70,6 +82,9 @@ provisioner:
         k3s_server: server
         k3s_node_labels:
           - example.com/test=true
+      existing:
+        test_disk_image: /var/tmp/existing-data.img
+        other_disk_image: /var/tmp/existing-other.img
 
 verifier:
   name: ansible

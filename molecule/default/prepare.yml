@@ -19,8 +19,8 @@
         dest: /boot/firmware/cmdline.txt
         mode: "0644"
 
-- name: Prepare the agent's data device
-  hosts: agent
+- name: Prepare the data devices
+  hosts: agent:existing
   become: true
   tasks:
     - name: Install the tools to build the data device
@@ -40,3 +40,40 @@
     - name: Format it ext4, labelled k3s as the platform's disk script does
       ansible.builtin.command: mkfs.ext4 -q -L k3s {{ data_device.stdout }}
       changed_when: true
+
+- name: Prepare the machine with an existing k3s install
+  hosts: existing
+  become: true
+  tasks:
+    - name: Create a 2GiB sparse file for another device
+      ansible.builtin.command: truncate --size 2G {{ other_disk_image }}
+      args:
+        creates: "{{ other_disk_image }}"
+
+    - name: Attach the file as a loop device
+      ansible.builtin.command: losetup --find --show {{ other_disk_image }}
+      register: other_device
+      changed_when: true
+
+    - name: Format it ext4
+      ansible.builtin.command: mkfs.ext4 -q {{ other_device.stdout }}
+      changed_when: true
+
+    - name: Put a k3s binary where the install script leaves it
+      ansible.builtin.copy:
+        content: |
+          #!/bin/sh
+        dest: /usr/local/bin/k3s
+        mode: "0755"
+
+    - name: Give k3s a data directory on the boot disk
+      ansible.builtin.file:
+        path: /var/lib/rancher
+        state: directory
+        mode: "0755"
+
+    - name: Leave a marker in it
+      ansible.builtin.copy:
+        content: existing k3s state
+        dest: /var/lib/rancher/marker
+        mode: "0644"

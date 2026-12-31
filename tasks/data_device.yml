@@ -3,20 +3,30 @@
     path: /usr/local/bin/k3s
   register: k3s_data_device_binary
 
-- name: Check whether /var/lib/rancher is already a mount
-  ansible.builtin.command: mountpoint --quiet /var/lib/rancher
-  register: k3s_data_device_rancher_mount
+- name: Read what /var/lib/rancher is mounted from
+  ansible.builtin.command: findmnt --noheadings --output SOURCE --mountpoint /var/lib/rancher
+  register: k3s_data_device_rancher_source
   changed_when: false
   failed_when: false
   check_mode: false
 
+- name: Resolve the data device's path
+  ansible.builtin.command: readlink --canonicalize {{ k3s_data_device }}
+  register: k3s_data_device_resolved
+  changed_when: false
+  check_mode: false
+
 - name: Refuse to hide an existing k3s install under the data device
   ansible.builtin.assert:
-    that: not k3s_data_device_binary.stat.exists or k3s_data_device_rancher_mount.rc == 0
+    that: not k3s_data_device_binary.stat.exists or k3s_data_device_mounted_from == k3s_data_device_resolved.stdout
     fail_msg: >-
-      k3s is already installed and /var/lib/rancher is not a mount, so mounting {{ k3s_data_device }} there
-      would hide the node's existing k3s state. Move that state onto the device by hand first.
+      Refusing to mount {{ k3s_data_device }} ({{ k3s_data_device_resolved.stdout }}) at /var/lib/rancher:
+      k3s is already installed and /var/lib/rancher is
+      {{ ('mounted from ' ~ k3s_data_device_mounted_from) if k3s_data_device_mounted_from | length > 0 else 'not a mount' }},
+      so mounting would hide the node's existing k3s state. Move that state onto the device by hand first.
     quiet: true
+  vars:
+    k3s_data_device_mounted_from: "{{ k3s_data_device_rancher_source.stdout_lines | last | default('') }}"
 
 - name: Mount the data device at /var/lib/rancher
   ansible.posix.mount:

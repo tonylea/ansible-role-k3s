@@ -43,6 +43,7 @@
     "PARTUUID",
     "proc",
     "procps",
+    "readlink",
     "regdom",
     "rootfstype",
     "rootwait",

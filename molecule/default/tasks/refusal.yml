@@ -1,0 +1,44 @@
+- name: Run the role's data device tasks against an existing k3s install
+  block:
+    - name: Mount the data device
+      ansible.builtin.include_role:
+        name: tonylea.k3s
+        tasks_from: data_device.yml
+      vars:
+        k3s_data_device: "{{ data_device.stdout }}"
+
+    - name: Note that the role went ahead
+      ansible.builtin.set_fact:
+        refused: false
+  rescue:
+    - name: Note that the role stopped, and why
+      ansible.builtin.set_fact:
+        refused: true
+        refusal: "{{ ansible_failed_result.msg }}"
+
+- name: Read what /var/lib/rancher is mounted from
+  ansible.builtin.command: findmnt --noheadings --output SOURCE --mountpoint /var/lib/rancher
+  register: rancher_source
+  changed_when: false
+  failed_when: false
+
+- name: Read the marker
+  ansible.builtin.slurp:
+    src: /var/lib/rancher/marker
+  register: marker
+
+- name: Read the filesystem table
+  ansible.builtin.command: findmnt --fstab --noheadings --output TARGET
+  register: fstab
+  changed_when: false
+  failed_when: false
+
+- name: The role refused with its own message, and left the existing state as it was
+  ansible.builtin.assert:
+    that:
+      - refused
+      - refusal is search('^Refusing to mount ' ~ data_device.stdout)
+      - rancher_source.stdout_lines == expected_rancher_sources
+      - marker.content | b64decode == 'existing k3s state'
+      - "'/var/lib/rancher' not in fstab.stdout_lines"
+    fail_msg: "Refused: {{ refused }}. {{ refusal | default('') }}"
