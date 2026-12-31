@@ -87,5 +87,21 @@ provisioner:
         test_disk_image: /var/tmp/existing-data.img
         other_disk_image: /var/tmp/existing-other.img
 
+scenario:
+  test_sequence:
+    - dependency
+    - cleanup
+    - destroy
+    - syntax
+    - create
+    - prepare
+    - check
+    - converge
+    - idempotence
+    - side_effect
+    - verify
+    - cleanup
+    - destroy
+
 verifier:
   name: ansible
