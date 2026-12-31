@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.5.0](https://github.com/tonylea/ansible-role-k3s/compare/v1.4.2...v1.5.0) (2026-12-31)
+
+### Features
+
+* put k3s's data on a separate device when k3s_data_device is set ([4650a71](https://github.com/tonylea/ansible-role-k3s/commit/4650a71c1527907ae6bf07712ab78c390a764585))
+* refuse to mount the data device over another device's k3s install ([3f3e7a2](https://github.com/tonylea/ansible-role-k3s/commit/3f3e7a2a8421de7e7b4de83b29e5d1400bd39480))
+* share the kubelet and pod log bind mounts so the kubelet sees mounts made under them ([fef7050](https://github.com/tonylea/ansible-role-k3s/commit/fef7050f0e9a0906f9aa42f38337e4d2b7a16df7))
+
 ## [1.4.2](https://github.com/tonylea/ansible-role-k3s/compare/v1.4.1...v1.4.2) (2026-12-14)
 
 ### Bug Fixes
