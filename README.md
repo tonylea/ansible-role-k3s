@@ -58,6 +58,8 @@ With `k3s_role`, `k3s_server`, `k3s_api_sources` and `k3s_node_sources` set in t
 
 ## Testing
 
+Before it converges, Molecule dry-runs the role (`--check`) on the fresh containers, a brand-new server and agent, and the dry run must complete.
+The dry run refreshes apt's package lists, since a fresh host has none.
 Molecule starts a server and an agent in systemd containers, installs k3s on both, with the agent's data on an ext4 loop device, and checks both nodes go `Ready`, along with the kernel command line, settings, the server's taint, the worker label, the agent's own label, the API certificate's names and the firewall rules.
 On the agent it checks the data device is mounted at `/var/lib/rancher`, the bind mounts are on it and `shared` so mounts made under `/var/lib/kubelet` reach the kubelet, the filesystem table entries have `nofail`, and the k3s unit requires all three mounts.
 The server has none of these.
