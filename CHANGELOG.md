@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.5.2](https://github.com/tonylea/ansible-role-k3s/compare/v1.5.1...v1.5.2) (2026-12-31)
+
+### Bug Fixes
+
+* stop a dry run skipping package tasks on a node without python3-apt ([816e9a3](https://github.com/tonylea/ansible-role-k3s/commit/816e9a34af1a63284f684d1c93cfa5cc7f0c076e))
+
 ## [1.5.1](https://github.com/tonylea/ansible-role-k3s/compare/v1.5.0...v1.5.1) (2026-12-31)
 
 ### Bug Fixes
