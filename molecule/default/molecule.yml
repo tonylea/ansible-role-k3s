@@ -6,8 +6,9 @@ dependency:
 driver:
   name: docker
 
-# A server and an agent on their own network. systemd runs as PID 1 so k3s runs as a service, and
-# /var/lib/rancher is a volume because containerd can't stack its overlay filesystem on the container's.
+# A server and an agent on their own network. systemd runs as PID 1 so k3s runs as a service. The server's
+# /var/lib/rancher is a volume because containerd can't stack its overlay filesystem on the container's; the agent's
+# is the data device, an ext4 filesystem on a loop device from the host's /dev.
 platforms:
   - name: server
     image: debian:trixie-20261104
@@ -39,8 +40,8 @@ platforms:
     cgroupns_mode: host
     volumes:
       - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - /dev:/dev
       - /lib/modules:/lib/modules:ro
-      - /var/lib/rancher
     tmpfs:
       - /run
       - /tmp
@@ -64,6 +65,7 @@ provisioner:
         k3s_tls_san_extra:
           - k8s.example.internal
       agent:
+        test_disk_image: /var/tmp/k3s-data.img
         k3s_role: agent
         k3s_server: server
         k3s_node_labels:

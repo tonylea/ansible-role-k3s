@@ -18,3 +18,25 @@
         src: cmdline.txt
         dest: /boot/firmware/cmdline.txt
         mode: "0644"
+
+- name: Prepare the agent's data device
+  hosts: agent
+  become: true
+  tasks:
+    - name: Install the tools to build the data device
+      ansible.builtin.apt:
+        name: [e2fsprogs, util-linux]
+
+    - name: Create a 2GiB sparse file for the data device
+      ansible.builtin.command: truncate --size 2G {{ test_disk_image }}
+      args:
+        creates: "{{ test_disk_image }}"
+
+    - name: Attach the file as a loop device
+      ansible.builtin.command: losetup --find --show {{ test_disk_image }}
+      register: data_device
+      changed_when: true
+
+    - name: Format it ext4, labelled k3s as the platform's disk script does
+      ansible.builtin.command: mkfs.ext4 -q -L k3s {{ data_device.stdout }}
+      changed_when: true

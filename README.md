@@ -8,6 +8,11 @@ Installs a pinned k3s server or agent on Debian trixie and Raspberry Pi OS, with
 - On a Raspberry Pi, appends `cgroup_memory=1 cgroup_enable=memory` to `/boot/firmware/cmdline.txt`, since Pi OS's firmware turns the memory cgroup off.
   Reboots only if the memory cgroup is still off.
 - Opens the firewall with ufw: the Kubernetes API (servers only) from `k3s_api_sources`; the kubelet, flannel's VXLAN, MetalLB's memberlist, node-exporter's metrics (9100) and MetalLB's speaker metrics (9120) from `k3s_node_sources`; traffic routed to and from the pod and service ranges; and pods reaching the node they run on.
+- With `k3s_data_device` set, mounts that ext4 device at `/var/lib/rancher` before k3s is installed, so k3s's data stays off the boot disk.
+  `/var/lib/kubelet` and `/var/log/pods` are bind mounts of directories on the device.
+  The mounts have `nofail`, so a missing device doesn't stop the node booting, and k3s's unit requires all three paths, so k3s never starts on an empty directory of the boot disk.
+  The role doesn't format the device: it must already hold an ext4 filesystem, or the mount fails.
+  It refuses a node where k3s is already installed and `/var/lib/rancher` isn't already a mount, so it never hides the node's existing k3s state.
 - Installs the pinned k3s version with the install script from that version's tag.
 - Writes every setting to `/etc/rancher/k3s/config.yaml`, readable by root only, and restarts k3s when it changes.
   Other roles add drop-ins under `config.yaml.d/`.
@@ -28,6 +33,7 @@ Installs a pinned k3s server or agent on Debian trixie and Raspberry Pi OS, with
 | `k3s_node_sources` | none, required | The cluster's node addresses |
 | `k3s_node_labels` | `[]` | Labels the node registers with, as `key=value` |
 | `k3s_tls_san_extra` | `[]` | Other names for the API certificate, such as a DNS alias |
+| `k3s_data_device` | `""` | An ext4 device, such as `/dev/disk/by-partlabel/k3s`, to mount at `/var/lib/rancher`; empty leaves k3s's data on the boot disk |
 | `k3s_cluster_cidr` | `10.42.0.0/16` | Pod range |
 | `k3s_service_cidr` | `10.43.0.0/16` | Service range |
 | `k3s_cluster_dns` | `10.43.0.10` | Cluster DNS address, inside the service range |
@@ -52,7 +58,7 @@ With `k3s_role`, `k3s_server`, `k3s_api_sources` and `k3s_node_sources` set in t
 
 ## Testing
 
-Molecule starts a server and an agent in systemd containers, installs k3s on both and checks both nodes go `Ready`, along with the kernel command line, settings, the server's taint, the worker label, the agent's own label, the API certificate's names and the firewall rules.
+Molecule starts a server and an agent in systemd containers, installs k3s on both, with the agent's data on an ext4 loop device, and checks both nodes go `Ready`, along with the agent's mounts, filesystem table entries and unit drop-in, the kernel command line, settings, the server's taint, the worker label, the agent's own label, the API certificate's names and the firewall rules.
 
 ## Licence
 

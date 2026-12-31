@@ -1,0 +1,76 @@
+- name: Check whether k3s is already installed
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: k3s_data_device_binary
+
+- name: Check whether /var/lib/rancher is already a mount
+  ansible.builtin.command: mountpoint --quiet /var/lib/rancher
+  register: k3s_data_device_rancher_mount
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Refuse to hide an existing k3s install under the data device
+  ansible.builtin.assert:
+    that: not k3s_data_device_binary.stat.exists or k3s_data_device_rancher_mount.rc == 0
+    fail_msg: >-
+      k3s is already installed and /var/lib/rancher is not a mount, so mounting {{ k3s_data_device }} there
+      would hide the node's existing k3s state. Move that state onto the device by hand first.
+    quiet: true
+
+- name: Mount the data device at /var/lib/rancher
+  ansible.posix.mount:
+    src: "{{ k3s_data_device }}"
+    path: /var/lib/rancher
+    fstype: ext4
+    opts: defaults,nofail
+    state: mounted
+
+- name: Create the directories on the data device that the bind mounts take
+  ansible.builtin.file:
+    path: "{{ item.source }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ k3s_data_device_binds }}"
+
+- name: Create the directories the bind mounts land on
+  ansible.builtin.file:
+    path: "{{ item.target }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ k3s_data_device_binds }}"
+
+- name: Bind the kubelet's and the pods' directories onto the data device
+  ansible.posix.mount:
+    src: "{{ item.source }}"
+    path: "{{ item.target }}"
+    fstype: none
+    opts: bind,nofail,x-systemd.requires-mounts-for=/var/lib/rancher
+    state: mounted
+  loop: "{{ k3s_data_device_binds }}"
+
+- name: Create the k3s unit's drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/{{ k3s_data_device_unit }}.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Hold k3s back until the data device's mounts are up
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/{{ k3s_data_device_unit }}.service.d/data-device.conf
+    content: |
+      [Unit]
+      RequiresMountsFor={{ (['/var/lib/rancher'] + k3s_data_device_binds | map(attribute='target') | list) | join(' ') }}
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Reload systemd now, before k3s is installed
+  ansible.builtin.meta: flush_handlers

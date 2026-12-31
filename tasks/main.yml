@@ -228,6 +228,17 @@
     state: absent
   when: k3s_node_labels | length == 0
 
+- name: Put k3s's data on the data device
+  ansible.builtin.import_tasks: data_device.yml
+  vars:
+    k3s_data_device_unit: "{{ 'k3s' if k3s_role == 'server' else 'k3s-agent' }}"
+    k3s_data_device_binds:
+      - source: /var/lib/rancher/kubelet
+        target: /var/lib/kubelet
+      - source: /var/lib/rancher/pod-logs
+        target: /var/log/pods
+  when: k3s_data_device | length > 0
+
 - name: Download the install script for this k3s version
   ansible.builtin.get_url:
     url: https://raw.githubusercontent.com/k3s-io/k3s/{{ k3s_version | urlencode }}/install.sh

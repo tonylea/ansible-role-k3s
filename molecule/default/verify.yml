@@ -140,3 +140,89 @@
     - name: The Kubernetes API isn't opened on an agent
       ansible.builtin.assert:
         that: "'6443' not in ufw_rules.stdout"
+
+    - name: Find the data device
+      ansible.builtin.command: losetup --noheadings --output NAME --associated {{ test_disk_image }}
+      register: data_device
+      changed_when: false
+
+    - name: Read what is mounted at /var/lib/rancher
+      ansible.builtin.command: findmnt --noheadings --output SOURCE,FSTYPE /var/lib/rancher
+      register: rancher_mount
+      changed_when: false
+
+    - name: The k3s data is on the data device, formatted ext4
+      ansible.builtin.assert:
+        that: rancher_mount.stdout.split() == [data_device.stdout, 'ext4']
+
+    - name: Read what holds the kubelet's and the pods' directories
+      ansible.builtin.command: findmnt --noheadings --output SOURCE --target {{ item }}
+      register: bind_mounts
+      changed_when: false
+      loop: [/var/lib/kubelet, /var/log/pods]
+
+    - name: The kubelet's and the pods' directories are bound onto the data device
+      ansible.builtin.assert:
+        that:
+          - item.stdout_lines | unique | list | length == 1
+          - item.stdout_lines[0] in [data_device.stdout ~ '[/kubelet]', data_device.stdout ~ '[/pod-logs]']
+      loop: "{{ bind_mounts.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Read the filesystem table
+      ansible.builtin.command: findmnt --fstab --noheadings --output TARGET,FSTYPE,OPTIONS
+      register: fstab
+      changed_when: false
+
+    - name: The data device and its bind mounts are mounted at boot, and don't hold the boot up
+      ansible.builtin.assert:
+        that:
+          - fstab.stdout_lines | select('search', '^/var/lib/rancher +ext4 +.*nofail') | list | length == 1
+          - >-
+            fstab.stdout_lines
+            | select('search', '^/var/lib/kubelet +none +.*bind.*nofail.*x-systemd.requires-mounts-for=/var/lib/rancher')
+            | list | length == 1
+          - fstab.stdout_lines | select('search', '^/var/log/pods +none +.*bind.*nofail.*x-systemd.requires-mounts-for=/var/lib/rancher') | list | length == 1
+        fail_msg: "The filesystem table: {{ fstab.stdout_lines }}"
+
+    - name: Read the k3s agent unit's mount requirements
+      ansible.builtin.systemd_service:
+        name: k3s-agent
+      register: agent_unit
+
+    - name: The k3s agent unit waits for all three mounts
+      ansible.builtin.assert:
+        that: agent_unit.status.RequiresMountsFor.split() | sort == ['/var/lib/kubelet', '/var/lib/rancher', '/var/log/pods']
+
+    - name: Read the kubelet's directory on the data device
+      ansible.builtin.stat:
+        path: /var/lib/rancher/kubelet/pods
+      register: kubelet_pods
+
+    - name: The kubelet wrote its pods to the data device
+      ansible.builtin.assert:
+        that: kubelet_pods.stat.isdir | default(false)
+
+- name: Verify the server has no data device
+  hosts: server
+  become: true
+  tasks:
+    - name: Read the filesystem table
+      ansible.builtin.command: findmnt --fstab --noheadings --output TARGET
+      register: fstab
+      changed_when: false
+      failed_when: false
+
+    - name: The filesystem table has no data device mounts
+      ansible.builtin.assert:
+        that: fstab.stdout_lines | select('in', ['/var/lib/rancher', '/var/lib/kubelet', '/var/log/pods']) | list | length == 0
+
+    - name: Check for the k3s unit's data device drop-in
+      ansible.builtin.stat:
+        path: /etc/systemd/system/k3s.service.d/data-device.conf
+      register: server_unit_override
+
+    - name: The server has no data device drop-in
+      ansible.builtin.assert:
+        that: not server_unit_override.stat.exists
